@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Quality Monitoring & Pollution Hotspot Mapping System | AlphaX</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Leaflet CSS & JS for Interactive Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      /* Light Theme Variables */
+      --bg-main: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f8fafc;
+      --bg-header: rgba(199, 67, 166, 0.85);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --border-color: #e2e8f0;
+      --accent-primary: #2563eb;
+      --accent-secondary: #0ea5e9;
+      --accent-glow: rgba(37, 99, 235, 0.15);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.07);
+      --status-good: #10b981;
+      --status-medium: #f59e0b;
+      --status-bad: #ef4444;
+    }
+
+    [data-theme="dark"] {
+      /* Dark Theme Variables */
+      --bg-main: #090d16;
+      --bg-card: #111827;
+      --bg-card-hover: #1e293b;
+      --bg-header: rgba(46, 12, 55, 0.85);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border-color: #1e293b;
+      --accent-primary: #38bdf8;
+      --accent-secondary: #818cf8;
+      --accent-glow: rgba(56, 189, 248, 0.15);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* Header / Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: var(--bg-header);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      padding: 1rem 2rem;
+    }
+
+    .header-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    /* Fixed White Logo Box (Matches reference image) */
+    .logo-box {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      flex-shrink: 0;
+    }
+
+    .logo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .title-group h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .title-sub {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .title-group span.brand-tag {
+      font-size: 0.8rem;
+      color: var(--accent-primary);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .conn-pill {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+    }
+
+    .conn-pill.live {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+    }
+
+    /* Controls & Tabs */
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-nav {
+      display: flex;
+      background: var(--bg-main);
+      padding: 0.3rem;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 0.5rem 1.25rem;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--accent-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .action-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 0.55rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .action-btn:hover {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    .spin {
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Main Content */
+    main {
+      max-width: 1400px;
+      margin: 1.75rem auto;
+      padding: 0 2rem 3rem;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Section Headings */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      margin-top: 1.75rem;
+    }
+
+    .section-header:first-child {
+      margin-top: 0;
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .section-title::before {
+      content: "";
+      width: 4px;
+      height: 16px;
+      border-radius: 4px;
+      background: var(--accent-primary);
+      display: inline-block;
+    }
+
+    /* Cards & Grids */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      border-color: var(--accent-primary);
+    }
+
+    .metric-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .metric-badge {
+      font-size: 0.72rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 600;
+      background: var(--accent-glow);
+      color: var(--accent-primary);
+    }
+
+    .metric-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .metric-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.35rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .metric-unit {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Visual Thermometer & Droplet Widgets */
+    .env-card-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.5rem;
+    }
+
+    .visual-gauge {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: var(--accent-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-primary);
+    }
+
+    /* Air Quality Tri-Color Status Bar */
+    .aqi-status-card {
+      margin-top: 1.5rem;
+    }
+
+    .aqi-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .aqi-pill {
+      padding: 0.35rem 1rem;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .status-bar-wrapper {
+      position: relative;
+      padding-top: 1.25rem;
+    }
+
+    .status-segments {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      height: 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      gap: 4px;
+    }
+
+    .seg-good { background: var(--status-good); }
+    .seg-medium { background: var(--status-medium); }
+    .seg-bad { background: var(--status-bad); }
+
+    .status-pointer {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      transition: left 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .status-pointer span {
+      width: 0;
+      height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 9px solid var(--text-primary);
+    }
+
+    .status-labels {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      text-align: center;
+      margin-top: 0.65rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Tab 2: Graphs Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .chart-box {
+      height: 250px;
+      margin-top: 1rem;
+      position: relative;
+    }
+
+    /* Tab 3: Map View */
+    .map-wrapper {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-md);
+      height: 600px;
+    }
+
+    #hotspotMap {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 1rem;
+      left: 1rem;
+      z-index: 500;
+      background: var(--bg-header);
+      backdrop-filter: blur(10px);
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .map-overlay-top label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .map-overlay-top select {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.45rem 0.75rem;
+      border-radius: 8px;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      font-size: 0.85rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 500;
+      background: var(--bg-header);
+      backdrop-filter: blur(10px);
+      padding: 1rem 1.25rem;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-md);
+    }
+
+    .map-legend h4 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 0.65rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.45rem;
+    }
+
+    .legend-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .legend-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 1rem; }
+      main { padding: 0 1rem 2rem; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .map-wrapper { height: 480px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-container">
+      <!-- Brand & Fixed White Logo Box -->
+      <div class="brand-section">
+        <div class="logo-box">
+          <!-- PASTE YOUR GOOGLE IMAGE ADDRESS INSIDE src="" BELOW -->
+          <img src="https://www.veltech.edu.in/wp-content/uploads/2026/11/Veltech_Rangarajan_Dr._Sagunthala_RD_Institute_of_Science_and_Technology.png" alt="AlphaX Logo" />
+        </div>
+        <div class="title-group">
+          <div class="title-sub">
+            <span class="brand-tag">by AlphaX</span>
+            <span class="conn-pill" id="firebaseStatus">Demo Mode</span>
+          </div>
+          <h1>Air Quality Monitoring &amp; Pollution Hotspot Mapping System</h1>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Actions -->
+      <div class="controls-group">
+        <nav class="tab-nav" role="tablist">
+          <button class="tab-btn active" data-tab="reading">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            Reading
+          </button>
+          <button class="tab-btn" data-tab="graph">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            Graph
+          </button>
+          <button class="tab-btn" data-tab="map">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+            Map
+          </button>
+        </nav>
+
+        <button class="action-btn" id="refreshBtn" title="Fetch latest sensor values">
+          <svg id="refreshIcon" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          Refresh
+        </button>
+
+        <button class="action-btn" id="themeToggle" title="Switch Light / Dark Mode">
+          <svg id="themeIcon" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== TAB 1: READING ==================== -->
+    <section id="tab-reading" class="tab-panel active">
+      
+      <!-- PMS Sensor Readings -->
+      <div class="section-header">
+        <div class="section-title">PMS Sensor Readings (Particulate Matter)</div>
+        <span style="font-size: 0.8rem; color: var(--text-muted);" id="lastUpdated">Updated: Just now</span>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="metric-label">
+            <span>PM 1.0 Concentration</span>
+            <span class="metric-badge">Ultrafine</span>
+          </div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-pm1">14.2</span>
+            <span class="metric-unit">µg/m³</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label">
+            <span>PM 2.5 Concentration</span>
+            <span class="metric-badge">Fine</span>
+          </div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-pm25">28.6</span>
+            <span class="metric-unit">µg/m³</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label">
+            <span>PM 10 Concentration</span>
+            <span class="metric-badge">Coarse</span>
+          </div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-pm10">46.0</span>
+            <span class="metric-unit">µg/m³</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gas Parameters -->
+      <div class="section-header">
+        <div class="section-title">Gas Sensor Parameters</div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="metric-label">
+            <span>CO₂ Reading (Carbon Dioxide)</span>
+            <span class="metric-badge">NDIR Sensor</span>
+          </div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-co2">438</span>
+            <span class="metric-unit">ppm</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label">
+            <span>NO₂ Reading (Nitrogen Dioxide)</span>
+            <span class="metric-badge">Gas Sensor</span>
+          </div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-no2">24.5</span>
+            <span class="metric-unit">ppb</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Temperature & Humidity -->
+      <div class="section-header">
+        <div class="section-title">Ambient Weather Parameters</div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="metric-label">
+            <span>Temperature</span>
+            <span class="metric-badge">Thermal</span>
+          </div>
+          <div class="env-card-body">
+            <div class="metric-value-row">
+              <span class="metric-value" id="val-temp">29.4</span>
+              <span class="metric-unit">°C</span>
+            </div>
+            <div class="visual-gauge" style="color: #f97316; background: rgba(249, 115, 22, 0.14);">
+              <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label">
+            <span>Humidity</span>
+            <span class="metric-badge">Relative</span>
+          </div>
+          <div class="env-card-body">
+            <div class="metric-value-row">
+              <span class="metric-value" id="val-hum">62</span>
+              <span class="metric-unit">%</span>
+            </div>
+            <div class="visual-gauge" style="color: #0ea5e9; background: rgba(14, 165, 233, 0.14);">
+              <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Air Quality Status Bar -->
+      <div class="card aqi-status-card">
+        <div class="aqi-header">
+          <div>
+            <h3 style="font-size: 1.05rem; font-weight: 700;">Overall Air Quality Status</h3>
+            <p style="font-size: 0.82rem; color: var(--text-secondary);">Real-time composite air quality classification</p>
+          </div>
+          <span class="aqi-pill" id="aqiBadge" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">
+            Good (AQI 42)
+          </span>
+        </div>
+
+        <div class="status-bar-wrapper">
+          <div class="status-pointer" id="aqiPointer" style="left: 16.6%;">
+            <span></span>
+          </div>
+          <div class="status-segments">
+            <div class="seg-good" title="Good Air Quality"></div>
+            <div class="seg-medium" title="Medium / Moderate Air Quality"></div>
+            <div class="seg-bad" title="Bad / Hazardous Air Quality"></div>
+          </div>
+          <div class="status-labels">
+            <span style="color: var(--status-good);">Good</span>
+            <span style="color: var(--status-medium);">Medium</span>
+            <span style="color: var(--status-bad);">Bad</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: GRAPH ==================== -->
+    <section id="tab-graph" class="tab-panel">
+      <div class="section-header">
+        <div class="section-title">Historical Sensor Analytics (Value vs. Date)</div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="metric-label"><span>PM 0.1 / PM 1.0 Graph</span><span class="metric-badge">µg/m³</span></div>
+          <div class="chart-box"><canvas id="chart-pm1"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label"><span>PM 2.5 Graph</span><span class="metric-badge">µg/m³</span></div>
+          <div class="chart-box"><canvas id="chart-pm25"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label"><span>PM 10 Graph</span><span class="metric-badge">µg/m³</span></div>
+          <div class="chart-box"><canvas id="chart-pm10"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label"><span>CO₂ Value Graph</span><span class="metric-badge">ppm</span></div>
+          <div class="chart-box"><canvas id="chart-co2"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label"><span>NO₂ Value Graph</span><span class="metric-badge">ppb</span></div>
+          <div class="chart-box"><canvas id="chart-no2"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label"><span>Temperature Graph</span><span class="metric-badge">°C</span></div>
+          <div class="chart-box"><canvas id="chart-temp"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label"><span>Humidity Graph</span><span class="metric-badge">%</span></div>
+          <div class="chart-box"><canvas id="chart-hum"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="metric-label"><span>Overall Air Quality Trend</span><span class="metric-badge">AQI</span></div>
+          <div class="chart-box"><canvas id="chart-aqi"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MAP ==================== -->
+    <section id="tab-map" class="tab-panel">
+      <div class="section-header">
+        <div class="section-title">Pollution Hotspot Mapping &amp; Live Geo-Readings</div>
+      </div>
+
+      <div class="map-wrapper">
+        <div class="map-overlay-top">
+          <label for="locationSelect">Location Select:</label>
+          <select id="locationSelect">
+            <option value="all">All Monitored Zones</option>
+            <option value="zone1">Zone A — Industrial Corridor</option>
+            <option value="zone2">Zone B — Central Bus Terminus</option>
+            <option value="zone3">Zone C — Tech Park North</option>
+            <option value="zone4">Zone D — Greenbelt Residential</option>
+          </select>
+        </div>
+
+        <div id="hotspotMap"></div>
+
+        <div class="map-legend">
+          <h4>Hotspot Colours</h4>
+          <div class="legend-item">
+            <span class="legend-swatch" style="background: #f97316;"></span>
+            <span>High Temp</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-swatch" style="background: #0ea5e9;"></span>
+            <span>High Humidity</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-swatch" style="background: #ef4444;"></span>
+            <span>High Polluted Area</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION: PASTE YOUR FIREBASE KEYS HERE
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const LIVE_DATA_PATH = "air_quality/live"; // Expected keys: pm1, pm25, pm10, co2, no2, temp, hum
+
+    // =========================================================================
+    // 2. THEME TOGGLE (LIGHT / DARK)
+    // =========================================================================
+    const themeToggle = document.getElementById('themeToggle');
+    const themeLabel = document.getElementById('themeLabel');
+    const htmlEl = document.documentElement;
+    let mapTileLayer;
+
+    themeToggle.addEventListener('click', () => {
+      const isDark = htmlEl.getAttribute('data-theme') === 'dark';
+      const nextTheme = isDark ? 'light' : 'dark';
+      htmlEl.setAttribute('data-theme', nextTheme);
+      themeLabel.textContent = nextTheme === 'dark' ? 'Light' : 'Dark';
+      updateChartTheme(nextTheme);
+      updateMapTiles(nextTheme);
+    });
+
+    // =========================================================================
+    // 3. TAB SWITCHING LOGIC
+    // =========================================================================
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+    let mapInitialized = false;
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.classList.remove('active'));
+        tabPanels.forEach(p => p.classList.remove('active'));
+
+        btn.classList.add('active');
+        const target = btn.getAttribute('data-tab');
+        document.getElementById(`tab-${target}`).classList.add('active');
+
+        if (target === 'map') {
+          if (!mapInitialized) {
+            initMap();
+            mapInitialized = true;
+          } else {
+            setTimeout(() => map.invalidateSize(), 150);
+          }
+        }
+      });
+    });
+
+    // =========================================================================
+    // 4. SENSOR UI UPDATER & FIREBASE REALTIME LISTENER
+    // =========================================================================
+    const refreshBtn = document.getElementById('refreshBtn');
+    const refreshIcon = document.getElementById('refreshIcon');
+    const firebaseStatus = document.getElementById('firebaseStatus');
+
+    function updateAirQualityStatus(pm25) {
+      const badge = document.getElementById('aqiBadge');
+      const pointer = document.getElementById('aqiPointer');
+
+      if (pm25 <= 35) {
+        badge.textContent = `Good (AQI ${Math.round(pm25 * 1.4)})`;
+        badge.style.background = 'rgba(16, 185, 129, 0.15)';
+        badge.style.color = '#10b981';
+        pointer.style.left = '16.6%';
+      } else if (pm25 <= 75) {
+        badge.textContent = `Medium (AQI ${Math.round(pm25 * 1.6)})`;
+        badge.style.background = 'rgba(245, 158, 11, 0.15)';
+        badge.style.color = '#f59e0b';
+        pointer.style.left = '50%';
+      } else {
+        badge.textContent = `Bad (AQI ${Math.round(pm25 * 1.9)})`;
+        badge.style.background = 'rgba(239, 68, 68, 0.15)';
+        badge.style.color = '#ef4444';
+        pointer.style.left = '83.3%';
+      }
+    }
+
+    function applySensorData(data) {
+      if (!data) return;
+      if (data.pm1  !== undefined) document.getElementById('val-pm1').textContent  = Number(data.pm1).toFixed(1);
+      if (data.pm25 !== undefined) document.getElementById('val-pm25').textContent = Number(data.pm25).toFixed(1);
+      if (data.pm10 !== undefined) document.getElementById('val-pm10').textContent = Number(data.pm10).toFixed(1);
+      if (data.co2  !== undefined) document.getElementById('val-co2').textContent  = Math.round(Number(data.co2));
+      if (data.no2  !== undefined) document.getElementById('val-no2').textContent  = Number(data.no2).toFixed(1);
+      if (data.temp !== undefined) document.getElementById('val-temp').textContent = Number(data.temp).toFixed(1);
+      if (data.hum  !== undefined) document.getElementById('val-hum').textContent  = Math.round(Number(data.hum));
+
+      if (data.pm25 !== undefined) {
+        updateAirQualityStatus(Number(data.pm25));
+      }
+
+      const now = new Date();
+      document.getElementById('lastUpdated').textContent = `Updated: ${now.toLocaleTimeString()}`;
+    }
+
+    function simulateDemoReadings() {
+      const pm25 = 18 + Math.random() * 68;
+      applySensorData({
+        pm1: 10 + Math.random() * 25,
+        pm25: pm25,
+        pm10: 32 + Math.random() * 85,
+        co2: 410 + Math.random() * 260,
+        no2: 15 + Math.random() * 45,
+        temp: 26 + Math.random() * 9,
+        hum: 50 + Math.random() * 32
+      });
+    }
+
+    let db = null;
+    const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_");
+
+    if (isFirebaseConfigured) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getDatabase(app);
+
+        const liveRef = ref(db, LIVE_DATA_PATH);
+        onValue(liveRef, (snapshot) => {
+          const val = snapshot.val();
+          if (val) {
+            applySensorData(val);
+            firebaseStatus.textContent = "Firebase Live";
+            firebaseStatus.classList.add("live");
+          }
+        }, (error) => {
+          console.error("Firebase read error:", error);
+          firebaseStatus.textContent = "Firebase Error";
+        });
+      } catch (err) {
+        console.error("Firebase init failed:", err);
+      }
+    }
+
+    refreshBtn.addEventListener('click', async () => {
+      refreshIcon.classList.add('spin');
+      if (db) {
+        try {
+          const snap = await get(ref(db, LIVE_DATA_PATH));
+          if (snap.exists()) applySensorData(snap.val());
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setTimeout(() => refreshIcon.classList.remove('spin'), 400);
+        }
+      } else {
+        setTimeout(() => {
+          simulateDemoReadings();
+          refreshIcon.classList.remove('spin');
+        }, 450);
+      }
+    });
+
+    // =========================================================================
+    // 5. HISTORICAL GRAPHS (TAB 2)
+    // =========================================================================
+    const dates = ['Dec 08', 'Dec 09', 'Dec 10', 'Dec 11', 'Dec 12', 'Dec 13', 'Dec 14'];
+    const chartConfigs = [
+      { id: 'chart-pm1',  label: 'PM 1.0 (µg/m³)', color: '#38bdf8', data: [12, 15, 19, 14, 16, 13, 14.2] },
+      { id: 'chart-pm25', label: 'PM 2.5 (µg/m³)', color: '#818cf8', data: [24, 31, 42, 35, 29, 26, 28.6] },
+      { id: 'chart-pm10', label: 'PM 10 (µg/m³)',  color: '#c084fc', data: [41, 49, 63, 55, 48, 44, 46.0] },
+      { id: 'chart-co2',  label: 'CO₂ (ppm)',      color: '#34d399', data: [420, 445, 480, 460, 435, 430, 438] },
+      { id: 'chart-no2',  label: 'NO₂ (ppb)',      color: '#fbbf24', data: [20, 25, 34, 29, 24, 22, 24.5] },
+      { id: 'chart-temp', label: 'Temp (°C)',      color: '#f97316', data: [28.1, 29.0, 30.4, 31.2, 29.8, 29.1, 29.4] },
+      { id: 'chart-hum',  label: 'Humidity (%)',   color: '#0ea5e9', data: [65, 62, 58, 55, 60, 63, 62] },
+      { id: 'chart-aqi',  label: 'Air Quality',    color: '#10b981', data: [38, 46, 68, 54, 44, 40, 42] }
+    ];
+
+    const charts = [];
+
+    chartConfigs.forEach(cfg => {
+      const ctx = document.getElementById(cfg.id).getContext('2d');
+      const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: dates,
+          datasets: [{
+            label: cfg.label,
+            data: cfg.data,
+            borderColor: cfg.color,
+            backgroundColor: cfg.color + '22',
+            borderWidth: 2.5,
+            tension: 0.38,
+            fill: true,
+            pointRadius: 4,
+            pointHoverRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              title: { display: true, text: 'Date', color: '#94a3b8' },
+              grid: { color: 'rgba(148, 163, 184, 0.1)' },
+              ticks: { color: '#94a3b8' }
+            },
+            y: {
+              title: { display: true, text: 'Value', color: '#94a3b8' },
+              grid: { color: 'rgba(148, 163, 184, 0.1)' },
+              ticks: { color: '#94a3b8' }
+            }
+          }
+        }
+      });
+      charts.push(chart);
+    });
+
+    function updateChartTheme(theme) {
+      const tickColor = theme === 'dark' ? '#94a3b8' : '#475569';
+      charts.forEach(c => {
+        c.options.scales.x.ticks.color = tickColor;
+        c.options.scales.x.title.color = tickColor;
+        c.options.scales.y.ticks.color = tickColor;
+        c.options.scales.y.title.color = tickColor;
+        c.update();
+      });
+    }
+
+    // =========================================================================
+    // 6. HOTSPOT MAP (TAB 3)
+    // =========================================================================
+    let map;
+    const locations = {
+      zone1: {
+        name: 'Zone A — Industrial Corridor',
+        coords: [13.1143, 80.1098],
+        type: 'High Polluted Area',
+        color: '#ef4444',
+        readings: 'PM2.5: 94 µg/m³ | CO₂: 685 ppm | NO₂: 58 ppb | Temp: 33.4°C'
+      },
+      zone2: {
+        name: 'Zone B — Central Bus Terminus',
+        coords: [13.0827, 80.2707],
+        type: 'High Temp',
+        color: '#f97316',
+        readings: 'Temp: 35.8°C | PM2.5: 62 µg/m³ | CO₂: 540 ppm | Hum: 54%'
+      },
+      zone3: {
+        name: 'Zone C — Tech Park North',
+        coords: [13.0475, 80.2429],
+        type: 'High Humidity',
+        color: '#0ea5e9',
+        readings: 'Humidity: 84% | Temp: 28.2°C | PM2.5: 26 µg/m³ | CO₂: 425 ppm'
+      },
+      zone4: {
+        name: 'Zone D — Greenbelt Residential',
+        coords: [13.0067, 80.2206],
+        type: 'Normal / Clean Zone',
+        color: '#10b981',
+        readings: 'PM2.5: 18 µg/m³ | CO₂: 405 ppm | Temp: 27.5°C | Hum: 64%'
+      }
+    };
+
+    function updateMapTiles(theme) {
+      if (!map) return;
+      if (mapTileLayer) map.removeLayer(mapTileLayer);
+      const url = theme === 'dark'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+      mapTileLayer = L.tileLayer(url, {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+      }).addTo(map);
+    }
+
+    function initMap() {
+      map = L.map('hotspotMap').setView([13.065, 80.21], 12);
+      updateMapTiles(htmlEl.getAttribute('data-theme'));
+
+      Object.values(locations).forEach(loc => {
+        L.circle(loc.coords, {
+          color: loc.color,
+          fillColor: loc.color,
+          fillOpacity: 0.35,
+          radius: 1300
+        }).addTo(map).bindPopup(`
+          <div style="font-family: Inter, sans-serif; min-width: 200px;">
+            <strong style="font-size: 14px;">${loc.name}</strong><br/>
+            <span style="display:inline-block; margin: 4px 0; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: ${loc.color}22; color: ${loc.color};">
+              ${loc.type}
+            </span><br/>
+            <span style="font-size: 12px; color: #334155;">${loc.readings}</span>
+          </div>
+        `);
+      });
+
+      document.getElementById('locationSelect').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val === 'all') {
+          map.flyTo([13.065, 80.21], 12);
+        } else if (locations[val]) {
+          map.flyTo(locations[val].coords, 14);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
